@@ -2,6 +2,14 @@
 if "%ROOT_PATH%"=="" goto :error
 set mkdocs2mdbook=tools\mkdocs2mdbook\mkdocs2mdbook.exe
 
+set srcpath=extsrc\header\stb-master
+if exist %srcpath% (
+  if not exist "%ROOT_PATH%\include\stb" mkdir "%ROOT_PATH%\include\stb"
+  copy /Y "%srcpath%\stb_*.*" "%ROOT_PATH%\include\stb\"
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
 set srcpath=extsrc\header\cxxopts-3.3.1
 if exist %srcpath% (
   if not exist "%ROOT_PATH%\include\cxxopts" mkdir "%ROOT_PATH%\include\cxxopts"
@@ -98,6 +106,25 @@ if exist %srcpath% (
   xcopy /S /I /Y "%srcpath%\doc\html" "%ROOT_PATH%\doc\inja"
   if not exist "%ROOT_PATH%\include\inja" mkdir "%ROOT_PATH%\include\inja"
   copy /Y "%srcpath%\single_include\inja\inja.hpp" "%ROOT_PATH%\include\inja\inja.hpp"
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
+set srcpath=extsrc\header\CRCpp-release-1.2.3.0
+if exist %srcpath% (
+  if not exist "%ROOT_PATH%\include\CRC" mkdir "%ROOT_PATH%\include\CRC"
+  copy /Y "%srcpath%\inc\*.h" "%ROOT_PATH%\include\CRC\"
+  mkdir build-CRCpp
+  cd build-CRCpp
+  cmake -G "MinGW Makefiles" -DBUILD_DOC=ON -DCMAKE_C_FLAGS=-fPIC -DCMAKE_CXX_FLAGS=-fPIC -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%ROOT_PATH%" ..\%srcpath%
+  mingw32-make doxygen
+  if %errorlevel%==0 (
+    cd ..
+    rmdir /S /Q build-CRCpp
+    xcopy /S /I /Y "%srcpath%\doxygen\html" "%ROOT_PATH%\doc\CRC"
+  ) else (
+    cd ..
+  )
 ) else (
   echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
 )
@@ -263,6 +290,22 @@ if exist %srcpath% (
   if %errorlevel%==0 (
     cd ..
     rmdir /S /Q build-vector_blf
+  ) else (
+    cd ..
+  )
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
+set srcpath=extsrc\opencv-5.1.0
+if exist %srcpath% (
+  mkdir build-opencv
+  cd build-opencv
+  cmake -DCMAKE_C_FLAGS=-fPIC -DCMAKE_CXX_FLAGS=-fPIC -DCMAKE_CXX_STANDARD=17 -DCMAKE_BUILD_TYPE=Release -DOPENCV_DOWNLOAD_PATH=..\%srcpath%_download -DBUILD_SHARED_LIBS=ON -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=OFF -DENABLE_PYLINT=OFF -DENABLE_FLAKE8=OFF -DBUILD_JAVA=OFF -DBUILD_FAT_JAVA_LIB=OFF -DBUILD_opencv_python3=OFF -DBUILD_ANDROID_SERVICE=OFF -DBUILD_ANDROID_PROJECTS=OFF -DBUILD_ANDROID_EXAMPLES=OFF -DBUILD_OBJC=OFF -DBUILD_KOTLIN_EXTENSIONS=OFF -DCMAKE_INSTALL_PREFIX="%ROOT_PATH_ARCH%" ..\%srcpath%
+  cmake --build . --target install
+  if %errorlevel%==0 (
+    cd ..
+    rmdir /S /Q build-opencv
   ) else (
     cd ..
   )

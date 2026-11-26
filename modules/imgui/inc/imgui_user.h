@@ -4,28 +4,11 @@
 #include "imgui/imgui_main.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui.h"
-#ifdef IMGUI_MAIN_ENABLE_TEST_ENGINE
-#include <string>
-#include <vector>
-#include "imgui_internal.h"
-#include "imgui_te_context.h"
-#include "imgui_capture_tool.h"
+#include "imgui_app.h"
 
-struct TestCaseRequest {
-    std::string path;
-    ImGuiTestItemInfo info;
-    ImGuiTest* testcase=nullptr;
-};
-
-extern std::vector<TestCaseRequest> g_testdata;
-extern ImGuiTestEngine* engine;
-
-void RegisterAppMinimalTests(ImGuiTestEngine* e);
-
-#endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
-
-void construct_ui();
-void hook_before_loop();
-void hook_in_loop();
+void construct_ui(ImGuiApp* app_opaque);
+void hook_before_loop(ImGuiApp* app_opaque);
+void hook_in_loop(ImGuiApp* app_opaque);
+void hook_after_loop(ImGuiApp* app_opaque);
 
 #endif /* __IMGUI_USER_H__ */

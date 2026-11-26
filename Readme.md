@@ -25,10 +25,15 @@
 
 ## 可选
 - [VS Code](https://code.visualstudio.com/download)：代码编辑器
+- [ripgrep](https://github.com/BurntSushi/ripgrep)：命令行文件检索工具（替代[GNU Grep](https://www.gnu.org/software/grep/)）
+- [fzf](https://github.com/junegunn/fzf)：命令行模糊检索工具
+- [fd](https://github.com/sharkdp/fd)：命令行文件查找工具（替代[GNU Find](https://www.gnu.org/software/findutils/)）
+- [bat](https://github.com/sharkdp/bat)：命令行文件显示工具（替代[GNU Coreutils](https://www.gnu.org/software/coreutils/)中的`cat`）
 
 # 库
 ## 头文件库
 仅包含头文件的库。
+- [stb](https://github.com/nothings/stb)：用于图像、字体的头文件库。
 - [cxxopts](https://github.com/jarro2783/cxxopts/releases/tag/v3.3.1)：命令行参数解析库。
 - [nlohmann/json](https://github.com/nlohmann/json/releases/tag/v3.12.0)：JSON解析器。
 - [inja](https://github.com/pantor/inja/releases/tag/v3.5.0)：类似`Python`中[Jinja](https://palletsprojects.com/projects/jinja/)的模板库，依赖`nlohmann/json`。
@@ -36,13 +41,15 @@
 - [TinyFSM](https://digint.ch/tinyfsm/download.html)：状态机。
 - [doctest](https://github.com/doctest/doctest/releases/tag/v2.5.3)：测试框架，不支持Mock。
 - [Fake Function Framework](https://github.com/meekrosoft/fff/releases/tag/v1.1)：单元测试时，定义依赖的外部函数的桩函数。
-- [fkYAML](https://github.com/fktn-k/fkYAML/releases/tag/v0.5.0)：YAML解析库。（`tools/mkdocs2mdbook`依赖于这个库，这个库的文档转换又依赖于`tools/mkdocs2mdbook`，如果需要文档的话，生成2次就行。。。）
+- [fkYAML](https://github.com/fktn-k/fkYAML/releases/tag/v0.5.0)：YAML解析库。（`tools/mkdocs2mdbook`依赖于这个库）
+- [CRC++](https://github.com/d-bahr/CRCpp/releases/tag/release-1.2.3.0)：CRC计算库。
 
 ## 集成模块
 需要补足一些通用接口函数的实现或者其它原因不能独立作为lib库使用，因此要集成到代码中一起编译。
 - [Dear ImGui](https://github.com/ocornut/imgui/releases/tag/v1.93.0)：即时模式（每一帧都会重新绘制UI，没有控件内部状态和事件回调）的Gui框架。需要编码绘制UI，定义外部变量保存UI控件的状态。如果链接`FreeType`库，可以显示彩色的Emoji，否则只能显示黑白的Emoji。
 - [Dear ImGui Test Engine](https://github.com/ocornut/imgui_test_engine/releases/tag/v1.93.0)：`Dear ImGui`的UI自动化测试框架。需要编码定义测试用例。
 - [isotp-c](https://github.com/SimonCahill/isotp-c/releases/tag/v1.9.3)：C语言实现的ISO-TP层（ISO 15765-2）传输协议，长报文拆包和组包，处理流控帧等。需要编码实现报文发送，以及接收报文后转给`isotp-c`库，实现提供时间信息的函数等。
+- [cpp-base64](https://github.com/ReneNyffenegger/cpp-base64/releases/tag/V2.rc.08)：Base64编码库。
 
 ## 外部库
 直接可以编译成独立的动态/静态lib库。
@@ -56,6 +63,7 @@
 - [uchardet](https://www.freedesktop.org/software/uchardet/releases/)：文字编码检测库。
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.2.0)：适用于嵌入式系统的TLS库。
 - [vector_blf](https://github.com/Technica-Engineering/vector_blf/releases/tag/v2.4.2)：解析BLF格式的通信Log。依赖`zlib`。
+- [OpenCV](https://github.com/opencv/opencv/releases/tag/5.1.0)：OpenCV图形库。
 
 ## 预编译库
 已经由其他人/组织编译好的动态/静态lib库。

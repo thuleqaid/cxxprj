@@ -35,6 +35,9 @@
 #include "imgui_te_utils.h"       // ImOsIsDebuggerPresent()
 #include "imgui_te_exporters.h"   // ImGuiTestEngineExportFormat when use is uncommented.
 #include "imgui_user.h"
+#ifdef IMGUI_MAIN_ENABLE_TEST_ENGINE
+#include "imgui_user_test.h"
+#endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
 
 #include "common/utils.h"
 #include <filesystem>
@@ -145,7 +148,7 @@ void gui_main()
     RegisterAppMinimalTests(engine);
 #endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
 
-    hook_before_loop();
+    hook_before_loop(app);
     // Main loop
     bool aborted = false;
     while (!aborted)
@@ -166,7 +169,7 @@ void gui_main()
         ImGui::NewFrame();
 
         // Show windows
-        construct_ui();
+        construct_ui(app);
 #ifdef IMGUI_MAIN_ENABLE_TEST_ENGINE
         ImGuiTestEngine_ShowTestEngineWindows(engine, nullptr);
 #endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
@@ -189,7 +192,7 @@ void gui_main()
         app->Present(app);
 #endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
 
-        hook_in_loop();
+        hook_in_loop(app);
     }
 
     // Shutdown
@@ -204,6 +207,7 @@ void gui_main()
     // IMPORTANT: we need to destroy the Dear ImGui context BEFORE the test engine context, so .ini data may be saved.
     ImGuiTestEngine_DestroyContext(engine);
 #endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
+    hook_after_loop(app);
 
     app->Destroy(app);
 }

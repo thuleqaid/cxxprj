@@ -1,116 +1,163 @@
 #include "imgui_user.h"
-#ifdef IMGUI_MAIN_ENABLE_TEST_ENGINE
-std::vector<TestCaseRequest> g_testdata;
-ImGuiTestEngine* engine;
+#include "imgui_app.h"
+#ifdef ENABLE_OPENCV
+#include "opencv2/opencv.hpp"
+#include "common/utils.h"
+#else
+#include "common/image.h"
+#endif
 
-void RegisterAppMinimalTests(ImGuiTestEngine* e)
+#ifdef ENABLE_OPENCV
+static bool LoadImage_OpenCV(const std::string& utf8_path, cv::Mat &rgba, int flags = cv::IMREAD_COLOR) __attribute__((unused));
+#endif
+#ifdef IMGUI_APP_DX11
+static ID3D11ShaderResourceView* LoadImageFromFile(const char* filename, ImGuiApp_ImplWin32DX11* app, int& out_width, int& out_height) __attribute__((unused));
+static ID3D11ShaderResourceView* CreateSRVFromRGBA(const unsigned char* image_data, int width, int height, ID3D11Device* device) __attribute__((unused));
+static void ReleaseSRV(ID3D11ShaderResourceView** srv) __attribute__((unused));
+#endif /* IMGUI_APP_DX11 */
+#define DEMO_SHOW_IMAGE
+#ifdef DEMO_SHOW_IMAGE
+static ID3D11ShaderResourceView* g_srv = nullptr;
+static int g_width = 0;
+static int g_height = 0;
+#endif
+void construct_ui(ImGuiApp* app_opaque)
 {
-    ImGuiTest* t = nullptr;
-
-    //-----------------------------------------------------------------
-    // ## Demo Test: Hello Automation World
-    //-----------------------------------------------------------------
-
-    t = IM_REGISTER_TEST(e, "demo_tests", "test1 中国⏳⏰");
-    t->GuiFunc = [](ImGuiTestContext* ctx)
-    {
-        IM_UNUSED(ctx);
-        ImGui::Begin("Test Window", nullptr, ImGuiWindowFlags_NoSavedSettings);
-        ImGui::Text("Hello, automation world");
-        ImGui::Button("Click Me");
-        if (ImGui::TreeNode("Node"))
-        {
-            static bool b = false;
-            ImGui::Checkbox("Checkbox", &b);
-            ImGui::TreePop();
-        }
-        ImGui::End();
-    };
-    t->TestFunc = [](ImGuiTestContext* ctx)
-    {
-        ctx->SetRef("Test Window");
-        ctx->ItemClick("Click Me");
-        ctx->ItemOpen("Node"); // Optional as ItemCheck("Node/Checkbox") can do it automatically
-        ctx->ItemCheck("Node/Checkbox");
-        ctx->ItemUncheck("Node/Checkbox");
-    };
-
-    //-----------------------------------------------------------------
-    // ## Demo Test: Use variables to communicate data between GuiFunc and TestFunc
-    //-----------------------------------------------------------------
-
-    t = IM_REGISTER_TEST(e, "demo_tests", "test2 ♈♉♊♋♌♍♎♏♐♑");
-    struct TestVars2 { int MyInt = 42; };
-    t->SetVarsDataType<TestVars2>();
-    t->GuiFunc = [](ImGuiTestContext* ctx)
-    {
-        TestVars2& vars = ctx->GetVars<TestVars2>();
-        ImGui::Begin("Test Window", nullptr, ImGuiWindowFlags_NoSavedSettings);
-        ImGui::SliderInt("Slider", &vars.MyInt, 0, 1000);
-        ImGui::End();
-    };
-    t->TestFunc = [](ImGuiTestContext* ctx)
-    {
-        TestVars2& vars = ctx->GetVars<TestVars2>();
-        ctx->SetRef("Test Window");
-
-        IM_CHECK_EQ(vars.MyInt, 42);
-        ctx->ItemInputValue("Slider", 123);
-        IM_CHECK_EQ(vars.MyInt, 123);
-    };
-
-    //-----------------------------------------------------------------
-    // ## Open Metrics window
-    //-----------------------------------------------------------------
-
-    t = IM_REGISTER_TEST(e, "demo_tests", "open_metrics");
-    t->TestFunc = [](ImGuiTestContext* ctx)
-    {
-        ctx->SetRef("Dear ImGui Demo");
-        ctx->MenuCheck("Tools/Metrics\\/Debugger");
-    };
-
-    //-----------------------------------------------------------------
-    // ## Capture entire Dear ImGui Demo window.
-    //-----------------------------------------------------------------
-
-    t = IM_REGISTER_TEST(e, "demo_tests", "capture_screenshot");
-    t->TestFunc = [](ImGuiTestContext* ctx)
-    {
-        ctx->SetRef("Dear ImGui Demo");
-        ctx->ItemOpen("Widgets");       // Open collapsing header
-        ctx->ItemOpenAll("Basic");      // Open tree node and all its descendant
-        ctx->CaptureScreenshotWindow("//Dear ImGui Demo", ImGuiCaptureFlags_StitchAll | ImGuiCaptureFlags_HideMouseCursor);
-    };
-
-    t = IM_REGISTER_TEST(e, "demo_tests", "capture_video");
-    t->TestFunc = [](ImGuiTestContext* ctx)
-    {
-        ctx->SetRef("Dear ImGui Demo");
-        ctx->ItemCloseAll("");
-        ctx->MouseTeleportToPos(ctx->GetWindowByRef("")->Pos);
-
-        ctx->CaptureAddWindow("//Dear ImGui Demo"); // Optional: Capture single window
-        ctx->CaptureBeginVideo();
-        ctx->ItemOpen("Widgets");
-        ctx->ItemInputValue("Basic/input text", "My first video!");
-        ctx->CaptureEndVideo();
-    };
-}
-#endif /* IMGUI_MAIN_ENABLE_TEST_ENGINE */
-
-void construct_ui()
-{
+    IM_UNUSED(app_opaque);
+    // ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
     ImGui::ShowDemoWindow();
+#ifdef DEMO_SHOW_IMAGE
+    ImGui::Begin("ImageViewer");
+    ImGui::Image((ImTextureID)g_srv, ImVec2((float)g_width, (float)g_height));
+    ImGui::End();
+#endif
 }
 
-void hook_before_loop()
+void hook_before_loop(ImGuiApp* app_opaque)
 {
+    IM_UNUSED(app_opaque);
     // ImGui::StyleColorsDark();
     ImGui::StyleColorsLight();
     // ImGui::StyleColorsClassic();
+#ifdef DEMO_SHOW_IMAGE
+    ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
+    g_srv = LoadImageFromFile("test.png", app, g_width, g_height);
+#endif
 }
 
-void hook_in_loop()
+void hook_in_loop(ImGuiApp* app_opaque)
 {
+    IM_UNUSED(app_opaque);
+    // ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
 }
+
+void hook_after_loop(ImGuiApp* app_opaque)
+{
+    IM_UNUSED(app_opaque);
+    // ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
+#ifdef DEMO_SHOW_IMAGE
+    ReleaseSRV(&g_srv);
+#endif
+}
+
+#ifdef ENABLE_OPENCV
+static bool LoadImage_OpenCV(const std::string& utf8_path, cv::Mat &rgba, int flags)
+{
+    std::vector<uchar> buffer;
+    if (!readRawFile(utf8_path, buffer)) {
+        return false;
+    }
+
+    cv::Mat mat = cv::imdecode(buffer, flags);
+    if (mat.empty()) {
+        return false;
+    }
+
+    if (mat.channels() == 3) {
+        cv::cvtColor(mat, rgba, cv::COLOR_BGR2RGBA);
+    } else if (mat.channels() == 4) {
+        cv::cvtColor(mat, rgba, cv::COLOR_BGRA2RGBA);
+    } else if (mat.channels() == 1) {
+        cv::cvtColor(mat, rgba, cv::COLOR_GRAY2RGBA);
+    } else {
+        return false;
+    }
+
+    if (!rgba.isContinuous()) {
+        rgba = rgba.clone();
+    }
+    return true;
+}
+#endif
+#ifdef IMGUI_APP_DX11
+// ImGui::Image((ImTextureID)imageSRV, ImVec2((float)imageWidth, (float)imageHeight));
+static ID3D11ShaderResourceView* LoadImageFromFile(const char* filename, ImGuiApp_ImplWin32DX11* app, int& out_width, int& out_height)
+{
+    // 1. 读取文件
+#ifdef ENABLE_OPENCV
+    cv::Mat rgba;
+    if (!LoadImage_OpenCV(filename, rgba))
+        return nullptr;
+    out_width  = rgba.cols;
+    out_height = rgba.rows;
+#else
+    unsigned char* image_data = nullptr;
+    if (!LoadImage_Stb(filename, &image_data, out_width, out_height))
+        return nullptr;
+#endif
+    ID3D11ShaderResourceView* ptr_srv = nullptr;
+    ID3D11Device* device = app ? app->pd3dDevice : nullptr;
+#ifdef ENABLE_OPENCV
+    ptr_srv = CreateSRVFromRGBA(rgba.data, out_width, out_height, device);
+#else
+    ptr_srv = CreateSRVFromRGBA(image_data, out_width, out_height, device);
+    ReleaseImage_Stb(&image_data);
+#endif
+    return ptr_srv;
+}
+static ID3D11ShaderResourceView* CreateSRVFromRGBA(const unsigned char* image_data, int width, int height, ID3D11Device* device)
+{
+    if (!device || (nullptr == image_data)) return nullptr;
+
+    D3D11_TEXTURE2D_DESC desc = {};
+    desc.Width = width;
+    desc.Height = height;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    desc.CPUAccessFlags = 0;
+
+    D3D11_SUBRESOURCE_DATA subResource = {};
+    subResource.pSysMem = image_data;
+    subResource.SysMemPitch = desc.Width * 4;
+    subResource.SysMemSlicePitch = 0;
+
+    ID3D11Texture2D* pTexture = nullptr;
+    HRESULT hr = device->CreateTexture2D(&desc, &subResource, &pTexture);
+    if (FAILED(hr) || !pTexture) {
+        return nullptr;
+    }
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+    srvDesc.Format = desc.Format;
+    srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srvDesc.Texture2D.MipLevels = desc.MipLevels;
+    srvDesc.Texture2D.MostDetailedMip = 0;
+
+    ID3D11ShaderResourceView* outSRV = nullptr;
+    hr = device->CreateShaderResourceView(pTexture, &srvDesc, &outSRV);
+    pTexture->Release();
+
+    return SUCCEEDED(hr) ? outSRV : nullptr;
+}
+static void ReleaseSRV(ID3D11ShaderResourceView** srv)
+{
+    if ((srv != nullptr) && (*srv != nullptr)) {
+        (*srv)->Release();
+        *srv = nullptr;
+    }
+}
+#endif /* IMGUI_APP_DX11 */

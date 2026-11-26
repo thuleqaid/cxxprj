@@ -23,6 +23,7 @@ option(FREETYPE "Enable FreeType2 library." OFF)
 option(ZLIB "Enable ZLib library." OFF)
 option(PNG "Enable PNG library." OFF)
 option(NNG "Enable NNG library." OFF)
+option(OPENCV "Enable OpenCV library." OFF)
 
 if (NOT MinGW_STATIC_LIB)
   set(COPY_MinGW_DLL ON CACHE BOOL "Copy MinGW DLLs(gcc, stdc++ and winpthread) to the build." FORCE)

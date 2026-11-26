@@ -59,35 +59,6 @@ Index of this file:
 
 */
 
-//-----------------------------------------------------------------------------
-// [SECTION] Defines
-//-----------------------------------------------------------------------------
-
-#ifdef IMGUI_APP_WIN32_DX11
-#define IMGUI_APP_WIN32
-#define IMGUI_APP_DX11
-#endif
-
-#ifdef IMGUI_APP_SDL2_GL2
-#define IMGUI_APP_SDL2
-#define IMGUI_APP_GL2
-#endif
-
-#ifdef IMGUI_APP_SDL2_GL3
-#define IMGUI_APP_SDL2
-#define IMGUI_APP_GL3
-#endif
-
-#ifdef IMGUI_APP_SDL3_GL3
-#define IMGUI_APP_SDL3
-#define IMGUI_APP_GL3
-#endif
-
-#ifdef IMGUI_APP_GLFW_GL3
-#define IMGUI_APP_GLFW
-#define IMGUI_APP_GL3
-#endif
-
 // Forward declarations
 #if defined(IMGUI_APP_GL2) || defined(IMGUI_APP_GL3)
 static bool ImGuiApp_ImplGL_CaptureFramebuffer(ImGuiViewport* viewport, int x, int y, int w, int h, unsigned int* pixels);
@@ -137,12 +108,6 @@ bool ImGuiApp_ScreenCaptureFunc(ImGuiID viewport_id, int x, int y, int w, int h,
 #ifdef IMGUI_HAS_VIEWPORT
 static void ImGuiApp_InstallMockViewportsBackend(ImGuiApp*);
 #endif
-
-// Data
-struct ImGuiApp_ImplNull : public ImGuiApp
-{
-    ImU64 LastTime = 0;
-};
 
 // Functions
 static void ImGuiApp_ImplNull_InitBackends(ImGuiApp* app)
@@ -301,26 +266,6 @@ ImGuiApp* ImGuiApp_ImplNull_Create()
 //-----------------------------------------------------------------------------
 
 #ifdef IMGUI_APP_WIN32_DX11
-
-// Include
-#include "backends/imgui_impl_win32.h"
-#include "backends/imgui_impl_dx11.h"
-#include <d3d11.h>
-#define DIRECTINPUT_VERSION 0x0800
-#include <dinput.h>
-#include <tchar.h>
-#include <stdlib.h>
-
-// Data
-struct ImGuiApp_ImplWin32DX11 : public ImGuiApp
-{
-    HWND                    Hwnd = NULL;
-    WNDCLASSEXW             WC = {};
-    ID3D11Device*           pd3dDevice = NULL;
-    ID3D11DeviceContext*    pd3dDeviceContext = NULL;
-    IDXGISwapChain*         pSwapChain = NULL;
-    ID3D11RenderTargetView* mainRenderTargetView = NULL;
-};
 
 // Forward declarations of helper functions
 static bool CreateDeviceD3D(ImGuiApp_ImplWin32DX11* app);
@@ -698,24 +643,6 @@ static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wPa
 // [SECTION] ImGuiApp Implementation: SDL2 + OpenGL3
 //-----------------------------------------------------------------------------
 
-#ifdef IMGUI_APP_SDL2
-
-// Include
-#include "imgui_impl_sdl2.h"
-#include <SDL.h>
-
-#define SDL_HAS_PER_MONITOR_DPI  SDL_VERSION_ATLEAST(2,0,4)
-
-// Data
-struct ImGuiApp_ImplSDL2GLX : public ImGuiApp
-{
-    SDL_Window*     window;
-    SDL_GLContext   gl_context;
-    const char*     glsl_version;
-};
-
-#endif
-
 #ifdef IMGUI_APP_SDL2_GL2
 
 // Functions
@@ -1033,22 +960,6 @@ ImGuiApp* ImGuiApp_ImplSDL2GL3_Create()
 // [SECTION] ImGuiApp Implementation: SDL3 + OpenGL3
 //-----------------------------------------------------------------------------
 
-#ifdef IMGUI_APP_SDL3
-
-// Include
-#include "imgui_impl_sdl3.h"
-#include <SDL3/SDL.h>
-
-// Data
-struct ImGuiApp_ImplSDL3GLX : public ImGuiApp
-{
-    SDL_Window*     window;
-    SDL_GLContext   gl_context;
-    const char*     glsl_version;
-};
-
-#endif
-
 #ifdef IMGUI_APP_SDL3_GL3
 
 // Functions
@@ -1229,21 +1140,6 @@ ImGuiApp* ImGuiApp_ImplSDL3GL3_Create()
 //-----------------------------------------------------------------------------
 
 #ifdef IMGUI_APP_GLFW_GL3
-
-// Include
-#include "imgui_impl_glfw.h"
-#include "imgui_impl_opengl3.h"
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
-#undef Status
-
-// Data
-struct ImGuiApp_ImplGlfwGL3 : public ImGuiApp
-{
-    GLFWwindow* window;
-    // Glfw_GLContext gl_context;
-    const char* glsl_version;
-};
 
 // Helper functions
 static float ImGuiApp_ImplGlfw_GetDPI(GLFWmonitor* monitor)
@@ -1479,22 +1375,6 @@ static bool ImGuiApp_ImplGL_CaptureFramebuffer(ImGuiViewport* viewport, int x, i
 // FIXME: Add OS/WM emulating feature: resist resizing.
 
 #ifdef IMGUI_HAS_VIEWPORT
-
-// A virtual window
-struct ImGui_ImplMockViewport_ViewportData
-{
-    ImGuiID     ID = 0;
-    ImVec2      Pos;
-    ImVec2      Size;
-    char        Title[256] = ""; // There's no getter so we don't mind if the title is truncated
-};
-
-struct ImGui_ImplMockViewport_Data
-{
-    ImVector<ImGui_ImplMockViewport_ViewportData>   MockViewports;  // We can't store in viewport->PlatformUserData to allow combining with real backends.
-    ImGuiID                                         FocusedViewportId = 0;
-    ImGuiPlatformIO                                 OriginalPlatformIO;
-};
 
 static ImGui_ImplMockViewport_Data g_NullViewportBackendData;
 

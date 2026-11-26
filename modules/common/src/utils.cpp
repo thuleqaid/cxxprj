@@ -1,7 +1,62 @@
 
 #include "common/utils.h"
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
-#include <vector>
+#include <shlobj.h>
+#include <commdlg.h>
+
+std::wstring Utf8ToWide(const std::string& utf8)
+{
+    if (utf8.empty()) return L"";
+    int size = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, NULL, 0);
+    if (size <= 0) return L"";
+    std::wstring wstr(size - 1, 0);
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &wstr[0], size);
+    return wstr;
+}
+
+std::string WideToUtf8(const std::wstring& wide)
+{
+    if (wide.empty()) return "";
+    int size = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, NULL, 0, NULL, NULL);
+    if (size <= 0) return "";
+    std::string str(size - 1, 0);
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, &str[0], size, NULL, NULL);
+    return str;
+}
+
+bool readRawFile(const std::string& utf8_path, std::vector<uint8_t>& data)
+{
+    std::wstring wpath = Utf8ToWide(utf8_path);
+    if (wpath.empty()) return false;
+
+    FILE* fp = _wfopen(wpath.c_str(), L"rb");
+    if (!fp) return false;
+
+    fseek(fp, 0, SEEK_END);
+    long size = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+
+    if (size <= 0) {
+        fclose(fp);
+        return false;
+    }
+
+    data.clear();
+    data.resize(size);
+    size_t read_bytes = fread(data.data(), 1, size, fp);
+    fclose(fp);
+
+    if (read_bytes != (size_t)size) {
+        return false;
+    }
+    return true;
+}
 
 std::filesystem::path getExecutablePath()
 {
@@ -168,4 +223,60 @@ bool RunProcessSilent(const std::string& cmd, std::string& output)
     CloseHandle(hReadPipe);
 
     return (exitCode == 0);
+}
+
+// Windows 原生打开文件对话框
+static std::string OpenFileDialogNative(void* hwnd, const wchar_t *title, const wchar_t *filter, unsigned long flags)
+{
+    wchar_t szFile[MAX_PATH] = { 0 };
+    OPENFILENAMEW ofn = { 0 };
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = (HWND)hwnd;
+    ofn.lpstrTitle = title;
+    ofn.lpstrFile = szFile;
+    ofn.nMaxFile = sizeof(szFile) / sizeof(wchar_t);
+    ofn.lpstrFilter = filter;
+    ofn.nFilterIndex = 1;
+    ofn.Flags = flags;
+    if (GetOpenFileNameW(&ofn)) {
+        int size_needed = WideCharToMultiByte(CP_UTF8, 0, szFile, -1, NULL, 0, NULL, NULL);
+        if (size_needed > 1) {
+            std::string str(size_needed - 1, 0);
+            WideCharToMultiByte(CP_UTF8, 0, szFile, -1, &str[0], size_needed, NULL, NULL);
+            return str;
+        }
+    }
+    return "";
+}
+std::string OpenChooseFileDialogNative(void* hwnd, const wchar_t *title, const wchar_t *filter, unsigned long flags)
+{
+    return OpenFileDialogNative(hwnd, title, filter, flags);
+}
+std::string OpenSaveFileDialogNative(void* hwnd, const wchar_t *title, const wchar_t *filter, unsigned long flags)
+{
+    return OpenFileDialogNative(hwnd, title, filter, flags);
+}
+
+// Windows 原生打开目录对话框
+std::string OpenFolderDialogNative(void* hwnd, const wchar_t *title, unsigned int flags)
+{
+    wchar_t szDir[MAX_PATH] = { 0 };
+    BROWSEINFOW bi = { 0 };
+    bi.hwndOwner = (HWND)hwnd;
+    bi.lpszTitle = title;
+    bi.ulFlags = flags;
+    LPITEMIDLIST pidl = SHBrowseForFolderW(&bi);
+    if (pidl != 0) {
+        if (SHGetPathFromIDListW(pidl, szDir)) {
+            int size_needed = WideCharToMultiByte(CP_UTF8, 0, szDir, -1, NULL, 0, NULL, NULL);
+            if (size_needed > 1) {
+                std::string str(size_needed - 1, 0);
+                WideCharToMultiByte(CP_UTF8, 0, szDir, -1, &str[0], size_needed, NULL, NULL);
+                CoTaskMemFree(pidl);
+                return str;
+            }
+        }
+        CoTaskMemFree(pidl);
+    }
+    return "";
 }
