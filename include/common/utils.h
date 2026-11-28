@@ -21,8 +21,5 @@ bool isFileExists(const std::filesystem::path &path);
 bool isFileReadOnly(const std::filesystem::path &path);
 PEArchitecture GetPEArchitecture(const char* filePath);
 bool RunProcessSilent(const std::string& cmd, std::string& output);
-std::string OpenChooseFileDialogNative(void* hwnd, const wchar_t *title = nullptr, const wchar_t *filter = nullptr, unsigned long flags = 0x1808); // OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST
-std::string OpenSaveFileDialogNative(void* hwnd, const wchar_t *title = nullptr, const wchar_t *filter = nullptr, unsigned long flags = 0x200E); // OFN_HIDEREADONLY | OFN_CREATEPROMPT | OFN_NOCHANGEDIR | OFN_CREATEPROMPT
-std::string OpenFolderDialogNative(void* hwnd, const wchar_t *title = nullptr, unsigned int flags = 0x41);
 
 #endif /* __COMMON_UTILS_H__ */

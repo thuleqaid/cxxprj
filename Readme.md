@@ -50,6 +50,7 @@
 - [Dear ImGui Test Engine](https://github.com/ocornut/imgui_test_engine/releases/tag/v1.93.0)：`Dear ImGui`的UI自动化测试框架。需要编码定义测试用例。
 - [isotp-c](https://github.com/SimonCahill/isotp-c/releases/tag/v1.9.3)：C语言实现的ISO-TP层（ISO 15765-2）传输协议，长报文拆包和组包，处理流控帧等。需要编码实现报文发送，以及接收报文后转给`isotp-c`库，实现提供时间信息的函数等。
 - [cpp-base64](https://github.com/ReneNyffenegger/cpp-base64/releases/tag/V2.rc.08)：Base64编码库。
+- [QR Code generator](https://github.com/nayuki/QR-Code-generator/releases/tag/v1.8.0)：二维码生成库。
 
 ## 外部库
 直接可以编译成独立的动态/静态lib库。
@@ -64,6 +65,9 @@
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.2.0)：适用于嵌入式系统的TLS库。
 - [vector_blf](https://github.com/Technica-Engineering/vector_blf/releases/tag/v2.4.2)：解析BLF格式的通信Log。依赖`zlib`。
 - [OpenCV](https://github.com/opencv/opencv/releases/tag/5.1.0)：OpenCV图形库。
+- [Simple DirectMedia Layer](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20)：跨平台多媒体库。
+- [SDL_image](https://github.com/libsdl-org/SDL_image/releases/tag/release-3.4.8)：`SDL`的图像文件加载库。
+- [Native File Dialog Extended](https://github.com/btzy/nativefiledialog-extended/releases/tag/v1.4.1)：跨平台Native文件对话框封闭库。
 
 ## 预编译库
 已经由其他人/组织编译好的动态/静态lib库。

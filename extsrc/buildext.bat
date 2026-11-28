@@ -297,6 +297,60 @@ if exist %srcpath% (
   echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
 )
 
+set srcpath=extsrc\SDL3-3.4.20
+if exist %srcpath% (
+  mkdir build-sdl3
+  cd build-sdl3
+  cmake -G "MinGW Makefiles" -DSDL_TEST_LIBRARY=OFF -DCMAKE_C_FLAGS=-fPIC -DCMAKE_CXX_FLAGS=-fPIC -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%ROOT_PATH_ARCH%" -DCMAKE_PREFIX_PATH="%ROOT_PATH_ARCH%" ..\%srcpath%
+  mingw32-make install -j %JobCount%
+  if %errorlevel%==0 (
+    cd ..
+    pushd %CD%
+    cd "%srcpath%\docs"
+    doxygen
+    popd
+    xcopy /S /I /Y "%srcpath%\docs\output\html" "%ROOT_PATH_ARCH%\doc\SDL3"
+    rmdir /S /Q build-sdl3
+  ) else (
+    cd ..
+  )
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
+set srcpath=extsrc\SDL3_image-3.4.8
+if exist %srcpath% (
+  mkdir build-sdl3_image
+  cd build-sdl3_image
+  cmake -G "MinGW Makefiles" -DCMAKE_C_FLAGS=-fPIC -DCMAKE_CXX_FLAGS=-fPIC -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%ROOT_PATH_ARCH%" -DCMAKE_PREFIX_PATH="%ROOT_PATH_ARCH%" ..\%srcpath%
+  mingw32-make install -j %JobCount%
+  if %errorlevel%==0 (
+    cd ..
+    rmdir /S /Q build-sdl3_image
+  ) else (
+    cd ..
+  )
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
+set srcpath=extsrc\nativefiledialog-extended-1.4.1
+if exist %srcpath% (
+  mkdir build-nfd
+  cd build-nfd
+  cmake -G "MinGW Makefiles" -DNFD_BUILD_TESTS=OFF -DNFD_BUILD_SDL2_TESTS=OFF -DNFD_BUILD_SDL3_TESTS=OFF -DNFD_BUILD_GLFW3_TESTS=OFF -DCMAKE_C_FLAGS=-fPIC -DCMAKE_CXX_FLAGS=-fPIC -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="%ROOT_PATH_ARCH%" ..\%srcpath%
+  mingw32-make install -j %JobCount%
+  if %errorlevel%==0 (
+    cd ..
+    copy /Y "%srcpath%\README.md" "%ROOT_PATH_ARCH%\doc\nfd.md"
+    rmdir /S /Q build-nfd
+  ) else (
+    cd ..
+  )
+) else (
+  echo %ERROR_COLOR%Not found: %srcpath%%NORMAL_COLOR%
+)
+
 set srcpath=extsrc\opencv-5.1.0
 if exist %srcpath% (
   mkdir build-opencv

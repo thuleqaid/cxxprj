@@ -95,7 +95,7 @@ struct ImGuiApp_ImplWin32DX11 : public ImGuiApp
 
 #ifdef IMGUI_APP_SDL2
 // Include
-#include "imgui_impl_sdl2.h"
+#include "backends/imgui_impl_sdl2.h"
 #include <SDL.h>
 
 #define SDL_HAS_PER_MONITOR_DPI  SDL_VERSION_ATLEAST(2,0,4)
@@ -110,7 +110,7 @@ struct ImGuiApp_ImplSDL2GLX : public ImGuiApp
 
 #ifdef IMGUI_APP_SDL3
 // Include
-#include "imgui_impl_sdl3.h"
+#include "backends/imgui_impl_sdl3.h"
 #include <SDL3/SDL.h>
 
 struct ImGuiApp_ImplSDL3GLX : public ImGuiApp
