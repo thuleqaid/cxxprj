@@ -1,0 +1,5 @@
+#include "resource.h"
+
+// IDI_APP_ICON (101) is the lowest ID icon in the resource file, so Windows Explorer
+// uses it as the default application icon for the executable.
+IDI_APP_ICON ICON "app.ico"

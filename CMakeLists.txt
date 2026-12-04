@@ -152,7 +152,7 @@ foreach (moditem ${MODULE_LIST})
   add_subdirectory(${MODULE_DIR}/${moditem})
 endforeach ()
 
-file(GLOB sources CONFIGURE_DEPENDS ${MODULE_DIR}/entry/*.cpp ${MODULE_DIR}/entry/*.cc ${MODULE_DIR}/entry/*.h)
+file(GLOB sources CONFIGURE_DEPENDS ${MODULE_DIR}/entry/*.cpp ${MODULE_DIR}/entry/*.cc ${MODULE_DIR}/entry/*.h ${MODULE_DIR}/entry/*.rc)
 if(TARGET_TYPE_EXECUTABLE)
   add_executable(${PROG_NAME} ${sources})
   target_compile_options(${PROG_NAME}

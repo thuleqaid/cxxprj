@@ -275,6 +275,14 @@ static void CleanupRenderTarget(ImGuiApp_ImplWin32DX11* app);
 static ImGuiApp* g_AppForWndProc = NULL;
 static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
+#define WM_TRAYICON (WM_USER + 101)
+#define ID_TRAY_RESTORE 1001
+#define ID_TRAY_EXIT 1002
+#ifndef NIN_BALLOONUSERCLICK
+#define NIN_BALLOONUSERCLICK (WM_USER + 4)
+#endif
+static UINT g_MsgTaskbarCreated = 0;
+
 static bool ImGuiApp_ImplWin32DX11_InitCreateWindow(ImGuiApp* app_opaque, const char* window_title_a, ImVec2 window_size)
 {
     ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
@@ -282,7 +290,15 @@ static bool ImGuiApp_ImplWin32DX11_InitCreateWindow(ImGuiApp* app_opaque, const 
         ImGui_ImplWin32_EnableDpiAwareness();
 
     // Create application window
-    app->WC = { sizeof(app->WC), CS_CLASSDC, ImGuiApp_ImplWin32_WndProc, 0L, 0L, ::GetModuleHandle(NULL), NULL, NULL, NULL, NULL, L"ImGuiApp", NULL };
+    HINSTANCE hInstance = ::GetModuleHandleW(NULL);
+    HICON hIcon = ::LoadIconW(hInstance, MAKEINTRESOURCEW(101));
+    if (!hIcon)
+        hIcon = ::LoadIconW(NULL, IDI_APPLICATION);
+    HICON hIconSm = (HICON)::LoadImageW(hInstance, MAKEINTRESOURCEW(101), IMAGE_ICON, ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
+    if (!hIconSm)
+        hIconSm = hIcon;
+
+    app->WC = { sizeof(app->WC), CS_CLASSDC, ImGuiApp_ImplWin32_WndProc, 0L, 0L, hInstance, hIcon, NULL, NULL, NULL, L"ImGuiApp", hIconSm };
     ::RegisterClassExW(&app->WC);
 
     POINT pos = { 1, 1 };
@@ -308,6 +324,48 @@ static bool ImGuiApp_ImplWin32DX11_InitCreateWindow(ImGuiApp* app_opaque, const 
         return false;
     }
     app->Hwnd = ::CreateWindowExW(0L, app->WC.lpszClassName, window_title_t, WS_OVERLAPPEDWINDOW, pos.x, pos.y, (int)window_size.x, (int)window_size.y, NULL, NULL, app->WC.hInstance, NULL);
+    ::SetWindowLongPtrW(app->Hwnd, GWLP_USERDATA, (LONG_PTR)app);
+
+    if (hIcon)
+        ::SendMessageW(app->Hwnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+    if (hIconSm)
+        ::SendMessageW(app->Hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hIconSm);
+
+    // Setup TrayIcon if enabled
+    if (app->TrayIconEnabled)
+    {
+        if (g_MsgTaskbarCreated == 0)
+            g_MsgTaskbarCreated = ::RegisterWindowMessageW(L"TaskbarCreated");
+
+        app->NotifyIconData.cbSize = sizeof(NOTIFYICONDATAW);
+        app->NotifyIconData.hWnd = app->Hwnd;
+        app->NotifyIconData.uID = 1;
+        app->NotifyIconData.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        app->NotifyIconData.uCallbackMessage = WM_TRAYICON;
+        app->NotifyIconData.hIcon = hIconSm ? hIconSm : hIcon;
+        if (!app->NotifyIconData.hIcon)
+            app->NotifyIconData.hIcon = (HICON)::SendMessageW(app->Hwnd, WM_GETICON, ICON_SMALL, 0);
+        if (!app->NotifyIconData.hIcon)
+            app->NotifyIconData.hIcon = (HICON)::GetClassLongPtrW(app->Hwnd, GCLP_HICONSM);
+        if (!app->NotifyIconData.hIcon)
+            app->NotifyIconData.hIcon = ::LoadIconW(app->WC.hInstance, IDI_APPLICATION);
+        if (!app->NotifyIconData.hIcon)
+            app->NotifyIconData.hIcon = ::LoadIconW(NULL, IDI_APPLICATION);
+
+        if (window_title_t)
+        {
+            wcsncpy(app->NotifyIconData.szTip, window_title_t, sizeof(app->NotifyIconData.szTip) / sizeof(wchar_t) - 1);
+            app->NotifyIconData.szTip[sizeof(app->NotifyIconData.szTip) / sizeof(wchar_t) - 1] = L'\0';
+        }
+        else
+        {
+            wcsncpy(app->NotifyIconData.szTip, (const wchar_t *)PROG_NAME, sizeof(app->NotifyIconData.szTip) / sizeof(wchar_t) - 1);
+            app->NotifyIconData.szTip[sizeof(app->NotifyIconData.szTip) / sizeof(wchar_t) - 1] = L'\0';
+        }
+
+        if (::Shell_NotifyIconW(NIM_ADD, &app->NotifyIconData))
+            app->TrayIconCreated = true;
+    }
     free(window_title_t);
 
     // Initialize Direct3D
@@ -332,6 +390,11 @@ static bool ImGuiApp_ImplWin32DX11_InitCreateWindow(ImGuiApp* app_opaque, const 
 static void ImGuiApp_ImplWin32DX11_ShutdownCloseWindow(ImGuiApp* app_opaque)
 {
     ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
+    if (app->TrayIconCreated)
+    {
+        ::Shell_NotifyIconW(NIM_DELETE, &app->NotifyIconData);
+        app->TrayIconCreated = false;
+    }
     CleanupDeviceD3D(app);
     ::DestroyWindow(app->Hwnd);
     ::UnregisterClassW(app->WC.lpszClassName, app->WC.hInstance);
@@ -361,6 +424,12 @@ static bool ImGuiApp_ImplWin32DX11_NewFrame(ImGuiApp* app_opaque)
 {
     ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
     app->DpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(app->Hwnd);
+
+    // When the window is hidden (minimized to tray), wait for messages with a short timeout to prevent burning CPU
+    if (app->Hwnd && !::IsWindowVisible(app->Hwnd))
+    {
+        ::MsgWaitForMultipleObjects(0, NULL, FALSE, 50, QS_ALLINPUT);
+    }
 
     g_AppForWndProc = app;
     MSG msg;
@@ -494,6 +563,29 @@ static void ImGuiApp_ImplWin32DX11_Destroy(ImGuiApp* app_opaque)
     delete app;
 }
 
+static void ImGuiApp_ImplWin32DX11_ShowTrayTooltip(ImGuiApp* app_opaque, const void* title, const void* message, unsigned int timeout_ms = 5000)
+{
+    ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)app_opaque;
+    if (!app || !app->TrayIconCreated || !title || !message)
+        return;
+
+    NOTIFYICONDATAW nid = app->NotifyIconData;
+    nid.uFlags |= NIF_INFO;
+
+    const wchar_t* info_title = (const wchar_t*)title;
+    const wchar_t* info_text = (const wchar_t*)message;
+
+    wcsncpy(nid.szInfoTitle, info_title, sizeof(nid.szInfoTitle) / sizeof(wchar_t) - 1);
+    nid.szInfoTitle[sizeof(nid.szInfoTitle) / sizeof(wchar_t) - 1] = L'\0';
+    wcsncpy(nid.szInfo, info_text, sizeof(nid.szInfo) / sizeof(wchar_t) - 1);
+    nid.szInfo[sizeof(nid.szInfo) / sizeof(wchar_t) - 1] = L'\0';
+
+    nid.dwInfoFlags = NIIF_INFO;
+    nid.uTimeout = timeout_ms > 0 ? timeout_ms : 5000;
+
+    ::Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
 ImGuiApp* ImGuiApp_ImplWin32DX11_Create()
 {
     ImGuiApp* intf = new ImGuiApp_ImplWin32DX11();
@@ -506,6 +598,7 @@ ImGuiApp* ImGuiApp_ImplWin32DX11_Create()
     intf->ShutdownBackends = ImGuiApp_ImplWin32DX11_ShutdownBackends;
     intf->CaptureFramebuffer = ImGuiApp_ImplWin32DX11_CaptureFramebuffer;
     intf->Destroy = ImGuiApp_ImplWin32DX11_Destroy;
+    intf->ShowTrayTooltip = ImGuiApp_ImplWin32DX11_ShowTrayTooltip;
     return intf;
 }
 
@@ -569,6 +662,16 @@ static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wPa
         return true;
 
     ImGuiApp_ImplWin32DX11* app = (ImGuiApp_ImplWin32DX11*)g_AppForWndProc;
+    if (!app)
+        app = (ImGuiApp_ImplWin32DX11*)::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+
+    if (g_MsgTaskbarCreated != 0 && msg == g_MsgTaskbarCreated)
+    {
+        if (app && app->TrayIconEnabled && app->TrayIconCreated)
+            ::Shell_NotifyIconW(NIM_ADD, &app->NotifyIconData);
+        return 0;
+    }
+
     switch (msg)
     {
     case WM_SIZE:
@@ -580,10 +683,71 @@ static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wPa
         }
         return 0;
     case WM_SYSCOMMAND:
+        if ((wParam & 0xfff0) == SC_MINIMIZE)
+        {
+            if (app && app->MinimizeToTray)
+            {
+                ::ShowWindow(hWnd, SW_HIDE);
+                return 0;
+            }
+        }
         if ((wParam & 0xfff0) == SC_KEYMENU) // Disable ALT application menu
             return 0;
         break;
+    case WM_CLOSE:
+        if (app && app->CloseToTray)
+        {
+            ::ShowWindow(hWnd, SW_HIDE);
+            return 0;
+        }
+        break;
+    case WM_TRAYICON:
+        if (lParam == WM_LBUTTONUP || lParam == WM_LBUTTONDBLCLK || lParam == NIN_BALLOONUSERCLICK)
+        {
+            ::ShowWindow(hWnd, SW_SHOW);
+            ::ShowWindow(hWnd, SW_RESTORE);
+            ::SetForegroundWindow(hWnd);
+            return 0;
+        }
+        else if (lParam == WM_RBUTTONUP)
+        {
+            POINT curPoint;
+            ::GetCursorPos(&curPoint);
+            HMENU hMenu = ::CreatePopupMenu();
+            if (hMenu)
+            {
+                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_RESTORE, L"显示主界面");
+                ::AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_EXIT, L"退出");
+                ::SetForegroundWindow(hWnd);
+                UINT cmd = ::TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD, curPoint.x, curPoint.y, 0, hWnd, NULL);
+                ::PostMessage(hWnd, WM_NULL, 0, 0);
+                ::DestroyMenu(hMenu);
+                if (cmd == ID_TRAY_RESTORE)
+                {
+                    ::ShowWindow(hWnd, SW_SHOW);
+                    ::ShowWindow(hWnd, SW_RESTORE);
+                    ::SetForegroundWindow(hWnd);
+                }
+                else if (cmd == ID_TRAY_EXIT)
+                {
+                    if (app)
+                    {
+                        app->Quit = true;
+                        app->CloseToTray = false;
+                    }
+                    ::DestroyWindow(hWnd);
+                }
+            }
+            return 0;
+        }
+        break;
     case WM_DESTROY:
+        if (app && app->TrayIconCreated)
+        {
+            ::Shell_NotifyIconW(NIM_DELETE, &app->NotifyIconData);
+            app->TrayIconCreated = false;
+        }
         ::PostQuitMessage(0);
         return 0;
     }

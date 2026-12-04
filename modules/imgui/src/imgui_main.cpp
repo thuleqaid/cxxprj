@@ -106,6 +106,9 @@ void gui_main()
     app->DpiAware = true;
     app->SrgbFramebuffer = false;
     app->ClearColor = ImVec4(0.120f, 0.120f, 0.120f, 1.000f);
+    app->MinimizeToTray = IMGUI_TRAY_MINIMIZE_TO_TRAY;
+    app->CloseToTray = IMGUI_TRAY_CLOSE_TO_TRAY;
+    app->TrayIconEnabled = true;
     app->InitCreateWindow(app, IMGUI_MAIN_WINDOW_TITLE, ImVec2(IMGUI_MAIN_DEFAULT_WIDTH, IMGUI_MAIN_DEFAULT_HEIGHT));
     app->InitBackends(app);
 

@@ -53,8 +53,12 @@ struct ImGuiApp
     bool    Quit = false;                               // [In]  NewFrame()
     ImVec4  ClearColor = { 0.f, 0.f, 0.f, 1.f };        // [In]  Render()
     bool    MockViewports = false;                      // [In]  InitBackends()
+    bool    MinimizeToTray = true;                      // [In] Hide window to tray when minimized
+    bool    CloseToTray = false;                        // [In] Hide window to tray when closed
+    bool    TrayIconEnabled = true;                     // [In] Enable tray icon
     float   DpiScale = 1.0f;                            // [Out] InitCreateWindow() / NewFrame()
     bool    Vsync = true;                               // [Out] Render()
+    bool    TrayIconCreated = false;                    // [Out] Tray icon created
 
     bool    (*InitCreateWindow)(ImGuiApp* app, const char* window_title, ImVec2 window_size) = nullptr;
     void    (*InitBackends)(ImGuiApp* app) = nullptr;
@@ -65,6 +69,7 @@ struct ImGuiApp
     void    (*ShutdownBackends)(ImGuiApp* app) = nullptr;
     void    (*Destroy)(ImGuiApp* app) = nullptr;
     bool    (*CaptureFramebuffer)(ImGuiApp* app, ImGuiViewport* viewport, int x, int y, int w, int h, unsigned int* pixels_rgba, void* user_data) = nullptr;
+    void    (*ShowTrayTooltip)(ImGuiApp* app, const void* title, const void* message, unsigned int timeout_ms) = nullptr;
 };
 
 struct ImGuiApp_ImplNull : public ImGuiApp
@@ -81,6 +86,7 @@ struct ImGuiApp_ImplNull : public ImGuiApp
 #include <dinput.h>
 #include <tchar.h>
 #include <stdlib.h>
+#include <shellapi.h>
 
 struct ImGuiApp_ImplWin32DX11 : public ImGuiApp
 {
@@ -90,6 +96,7 @@ struct ImGuiApp_ImplWin32DX11 : public ImGuiApp
     ID3D11DeviceContext*    pd3dDeviceContext = NULL;
     IDXGISwapChain*         pSwapChain = NULL;
     ID3D11RenderTargetView* mainRenderTargetView = NULL;
+    NOTIFYICONDATAW         NotifyIconData = {};
 };
 #endif // #ifdef IMGUI_APP_WIN32_DX11
 
