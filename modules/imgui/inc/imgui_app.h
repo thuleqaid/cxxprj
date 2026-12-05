@@ -58,7 +58,6 @@ struct ImGuiApp
     bool    TrayIconEnabled = true;                     // [In] Enable tray icon
     float   DpiScale = 1.0f;                            // [Out] InitCreateWindow() / NewFrame()
     bool    Vsync = true;                               // [Out] Render()
-    bool    TrayIconCreated = false;                    // [Out] Tray icon created
 
     bool    (*InitCreateWindow)(ImGuiApp* app, const char* window_title, ImVec2 window_size) = nullptr;
     void    (*InitBackends)(ImGuiApp* app) = nullptr;
@@ -69,7 +68,6 @@ struct ImGuiApp
     void    (*ShutdownBackends)(ImGuiApp* app) = nullptr;
     void    (*Destroy)(ImGuiApp* app) = nullptr;
     bool    (*CaptureFramebuffer)(ImGuiApp* app, ImGuiViewport* viewport, int x, int y, int w, int h, unsigned int* pixels_rgba, void* user_data) = nullptr;
-    void    (*ShowTrayTooltip)(ImGuiApp* app, const void* title, const void* message, unsigned int timeout_ms) = nullptr;
 };
 
 struct ImGuiApp_ImplNull : public ImGuiApp
@@ -97,6 +95,8 @@ struct ImGuiApp_ImplWin32DX11 : public ImGuiApp
     IDXGISwapChain*         pSwapChain = NULL;
     ID3D11RenderTargetView* mainRenderTargetView = NULL;
     NOTIFYICONDATAW         NotifyIconData = {};
+    bool    TrayIconCreated = false;
+    void    (*ShowTrayTooltip)(ImGuiApp* app, const void* title, const void* message, unsigned int timeout_ms) = nullptr;
 };
 #endif // #ifdef IMGUI_APP_WIN32_DX11
 
@@ -125,6 +125,7 @@ struct ImGuiApp_ImplSDL3GLX : public ImGuiApp
     SDL_Window*     window;
     SDL_GLContext   gl_context;
     const char*     glsl_version;
+    SDL_Tray*       tray;
 };
 #endif
 

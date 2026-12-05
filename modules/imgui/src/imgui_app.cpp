@@ -428,7 +428,7 @@ static bool ImGuiApp_ImplWin32DX11_NewFrame(ImGuiApp* app_opaque)
     // When the window is hidden (minimized to tray), wait for messages with a short timeout to prevent burning CPU
     if (app->Hwnd && !::IsWindowVisible(app->Hwnd))
     {
-        ::MsgWaitForMultipleObjects(0, NULL, FALSE, 50, QS_ALLINPUT);
+        ::MsgWaitForMultipleObjects(0, NULL, FALSE, 100, QS_ALLINPUT);
     }
 
     g_AppForWndProc = app;
@@ -598,7 +598,7 @@ ImGuiApp* ImGuiApp_ImplWin32DX11_Create()
     intf->ShutdownBackends = ImGuiApp_ImplWin32DX11_ShutdownBackends;
     intf->CaptureFramebuffer = ImGuiApp_ImplWin32DX11_CaptureFramebuffer;
     intf->Destroy = ImGuiApp_ImplWin32DX11_Destroy;
-    intf->ShowTrayTooltip = ImGuiApp_ImplWin32DX11_ShowTrayTooltip;
+    ((ImGuiApp_ImplWin32DX11*)intf)->ShowTrayTooltip = ImGuiApp_ImplWin32DX11_ShowTrayTooltip;
     return intf;
 }
 
@@ -716,9 +716,9 @@ static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wPa
             HMENU hMenu = ::CreatePopupMenu();
             if (hMenu)
             {
-                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_RESTORE, L"��ʾ������");
+                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_RESTORE, L"Restore");
                 ::AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
-                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_EXIT, L"�˳�");
+                ::AppendMenuW(hMenu, MF_STRING, ID_TRAY_EXIT, L"Quit");
                 ::SetForegroundWindow(hWnd);
                 UINT cmd = ::TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD, curPoint.x, curPoint.y, 0, hWnd, NULL);
                 ::PostMessage(hWnd, WM_NULL, 0, 0);
@@ -736,7 +736,6 @@ static LRESULT WINAPI ImGuiApp_ImplWin32_WndProc(HWND hWnd, UINT msg, WPARAM wPa
                         app->Quit = true;
                         app->CloseToTray = false;
                     }
-                    ::DestroyWindow(hWnd);
                 }
             }
             return 0;
@@ -1127,6 +1126,72 @@ ImGuiApp* ImGuiApp_ImplSDL2GL3_Create()
 #ifdef IMGUI_APP_SDL3_GL3
 
 // Functions
+static SDL_Surface* HICONToSDLSurface(HICON hIcon) {
+    ICONINFO ii = {0};
+    if (!GetIconInfo(hIcon, &ii)) return NULL;
+
+    BITMAP bm;
+    GetObject(ii.hbmColor, sizeof(bm), &bm);
+
+    // 关键：复制为 DIB 节才能访问像素数据
+    HBITMAP hbmCopy = (HBITMAP)CopyImage(ii.hbmColor, IMAGE_BITMAP, 
+                                          bm.bmWidth, bm.bmHeight, 
+                                          LR_CREATEDIBSECTION);
+    if (!hbmCopy) {
+        DeleteObject(ii.hbmColor);
+        DeleteObject(ii.hbmMask);
+        return NULL;
+    }
+
+    GetObject(hbmCopy, sizeof(bm), &bm);
+
+    // 必须为 32 位色深，否则无法正确获取 Alpha 通道
+    if (bm.bmBitsPixel != 32 || bm.bmBits == NULL) {
+        DeleteObject(hbmCopy);
+        DeleteObject(ii.hbmColor);
+        DeleteObject(ii.hbmMask);
+        return NULL;
+    }
+
+    // 先创建一个空的 Surface，格式选用 ARGB8888
+    SDL_Surface *surface = SDL_CreateSurface(bm.bmWidth, bm.bmHeight, 
+                                             SDL_PIXELFORMAT_ARGB8888);
+    if (!surface) {
+        DeleteObject(hbmCopy);
+        DeleteObject(ii.hbmColor);
+        DeleteObject(ii.hbmMask);
+        return NULL;
+    }
+
+    // 手动翻转像素行（GDI 是自底向上，SDL 是自顶向下）
+    Uint8 *dst = (Uint8*)surface->pixels;
+    Uint8 *src = (Uint8*)bm.bmBits;
+    int pitch = bm.bmWidthBytes;
+
+    for (int y = 0; y < bm.bmHeight; y++) {
+        memcpy(dst + y * surface->pitch, 
+               src + (bm.bmHeight - y - 1) * pitch, 
+               pitch);
+    }
+
+    // 清理 GDI 资源
+    DeleteObject(hbmCopy);
+    DeleteObject(ii.hbmColor);
+    DeleteObject(ii.hbmMask);
+
+    return surface;
+}
+
+static SDL_Surface* LoadIconFromRc(WORD resId)   // resId 如 IDI_ICON1，来自 resource.h
+{
+    HMODULE hMod = GetModuleHandleW(NULL);
+    HICON hIcon = LoadIconW(hMod, MAKEINTRESOURCEW(resId));
+    if (!hIcon) return NULL;
+    SDL_Surface* s = HICONToSDLSurface(hIcon);
+    DestroyIcon(hIcon);
+    return s;
+}
+
 static bool ImGuiApp_ImplSDL3GL3_CreateWindow(ImGuiApp* app_opaque, const char* window_title, ImVec2 window_size)
 {
     ImGuiApp_ImplSDL3GLX* app = (ImGuiApp_ImplSDL3GLX*)app_opaque;
@@ -1183,6 +1248,25 @@ static bool ImGuiApp_ImplSDL3GL3_CreateWindow(ImGuiApp* app_opaque, const char* 
     }
     SDL_GL_MakeCurrent(app->window, app->gl_context);
 
+    if (app->TrayIconEnabled) {
+        app->tray = SDL_CreateTray(LoadIconFromRc(101), PROG_NAME);
+        SDL_TrayMenu *menu = SDL_CreateTrayMenu(app->tray);
+        SDL_TrayEntry *entry = SDL_InsertTrayEntryAt(menu, -1, "Restore", SDL_TRAYENTRY_BUTTON);
+        auto callback_restore = [](void *userdata, SDL_TrayEntry *invoker) {
+            ImGuiApp_ImplSDL3GLX* app = (ImGuiApp_ImplSDL3GLX*)userdata;
+            SDL_ShowWindow(app->window);
+            SDL_RaiseWindow(app->window);
+        };
+        SDL_SetTrayEntryCallback(entry, callback_restore, app);
+        entry = SDL_InsertTrayEntryAt(menu, -1, NULL, SDL_TRAYENTRY_BUTTON);
+        entry = SDL_InsertTrayEntryAt(menu, -1, "Quit", SDL_TRAYENTRY_BUTTON);
+        auto callback_quit = [](void *userdata, SDL_TrayEntry *invoker) {
+            SDL_Event e;
+            e.type = SDL_EVENT_QUIT;
+            SDL_PushEvent(&e);
+        };
+        SDL_SetTrayEntryCallback(entry, callback_quit, NULL);
+    }
     return true;
 }
 
@@ -1206,11 +1290,23 @@ static bool ImGuiApp_ImplSDL3GL3_NewFrame(ImGuiApp* app_opaque)
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
+        SDL_WindowFlags flags = SDL_GetWindowFlags(app->window);
+        bool is_hidden = (flags & SDL_WINDOW_HIDDEN) != 0;
+        if (is_hidden) SDL_WaitEventTimeout(NULL, 100);
+
         ImGui_ImplSDL3_ProcessEvent(&event);
         if (event.type == SDL_EVENT_QUIT)
             return false;
         else if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(app->window))
-            return false;
+        {
+            if (app->CloseToTray) SDL_HideWindow(app->window);
+            else return false;
+        }
+        else if (event.type == SDL_EVENT_WINDOW_MINIMIZED && app->MinimizeToTray)
+        {
+            SDL_RestoreWindow(app->window); // Prevent Minimized & Hidden status
+            SDL_HideWindow(app->window);
+        }
         else if (event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED)
         {
             SDL_DisplayID display_id = SDL_GetDisplayForWindow(app->window);
@@ -1259,6 +1355,7 @@ static void ImGuiApp_ImplSDL3GL3_ShutdownCloseWindow(ImGuiApp* app_opaque)
     ImGuiApp_ImplSDL3GLX* app = (ImGuiApp_ImplSDL3GLX*)app_opaque;
     SDL_GL_DestroyContext(app->gl_context);
     SDL_DestroyWindow(app->window);
+    if (app->TrayIconEnabled) SDL_DestroyTray(app->tray);
     SDL_Quit();
 }
 

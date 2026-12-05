@@ -37,6 +37,9 @@ endif ()
 if (IMGUI_TE)
   set(IMGUI ON CACHE BOOL "Enable ImGui library." FORCE)
 endif ()
+if (IMGUI)
+  set(NFD ON CACHE BOOL "Enable Native File Dialog Extended library." FORCE)
+endif ()
 
 # 内部模块设置
 set(MOD_QRCODEGEN OFF)
